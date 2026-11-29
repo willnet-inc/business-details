@@ -29,16 +29,19 @@ jobs:
           GH_TOKEN: ${{ secrets.CORPORATE_SITE_CONTENTS_TOKEN }}
         run: |
           endpoint=repos/willnet-inc/willnet-corporate-site/contents/src/data/business-details.md
+          current=$(git hash-object README.md)
           previous=$(gh api "$endpoint?ref=main" --jq .sha)
-          if [[ $(git hash-object README.md) == "$previous" ]]; then
+          if [[ "$current" == "$previous" ]]; then
             exit 0
           fi
 
           revision=$(git rev-parse HEAD)
-          base64 -w0 README.md | gh api --method PUT "$endpoint" \
+          encoded="$RUNNER_TEMP/business-details.b64"
+          base64 -w0 README.md > "$encoded"
+          gh api --method PUT "$endpoint" \
             -f branch=main \
             -f sha="$previous" \
             -f message="技術顧問サービスの詳細を原稿に合わせて更新する
 
           公開ページに willnet-inc/business-details@$revision の内容を反映する。" \
-            -F content=@- --silent
+            -F "content=@$encoded" --silent
