@@ -1,0 +1,44 @@
+name: Sync business details
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - .github/workflows/sync-business-details.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-business-details
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Update the service description
+        env:
+          GH_TOKEN: ${{ secrets.CORPORATE_SITE_CONTENTS_TOKEN }}
+        run: |
+          endpoint=repos/willnet-inc/willnet-corporate-site/contents/src/data/business-details.md
+          previous=$(gh api "$endpoint?ref=main" --jq .sha)
+          if [[ $(git hash-object README.md) == "$previous" ]]; then
+            exit 0
+          fi
+
+          revision=$(git rev-parse HEAD)
+          base64 -w0 README.md | gh api --method PUT "$endpoint" \
+            -f branch=main \
+            -f sha="$previous" \
+            -f message="技術顧問サービスの詳細を原稿に合わせて更新する
+
+          公開ページに willnet-inc/business-details@$revision の内容を反映する。" \
+            -F content=@- --silent
